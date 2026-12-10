@@ -1,0 +1,2404 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Sąskaitos ir Sąmatos">
+    <title>Sąskaitos, Aktai ir Sąmatos</title>
+
+    <!-- PWA Manifest (Data URI, kad aplikacija veiktų iš vieno HTML failo) -->
+    <link rel="manifest" href='data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22S%C4%85skaitos%2C%20Aktai%20ir%20S%C4%85matos%22%2C%22short_name%22%3A%22S%C4%85skaitos%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f1f5f9%22%2C%22theme_color%22%3A%22%230f172a%22%7D'>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Roboto su pilnu latin-ext palaikymu lietuviškoms raidėms (ą, č, ę, ė, į, š, ų, ū, ž) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap&subset=latin-ext" rel="stylesheet">
+
+    <!-- Font Awesome piktogramos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- html2pdf.js (html2canvas + jsPDF) tiksliam A4 PDF generavimui -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        /* Priverstinis Roboto šriftas su latin-ext visame dokumente, kad PDF faile neliktų iškraipytų simbolių */
+        body, .a4-sheet, .a4-sheet * {
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif !important;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+            padding-bottom: 84px;
+        }
+
+        /* Parašo piešimo drobė */
+        .signature-pad {
+            touch-action: none;
+            cursor: crosshair;
+            background-color: #ffffff;
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+
+        /* A4 Dokumento konteineris peržiūrai ir PDF generavimui */
+        .a4-sheet {
+            background: #ffffff;
+            width: 100%;
+            max-width: 794px; /* A4 plotis ties 96 DPI */
+            min-height: 1122px; /* A4 aukštis ties 96 DPI */
+            margin: 0 auto;
+            padding: 38px 44px;
+            color: #0f172a;
+            font-size: 12px;
+            line-height: 1.45;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+            box-sizing: border-box;
+        }
+
+        @media (max-width: 640px) {
+            .a4-sheet {
+                padding: 18px 16px;
+                min-height: auto;
+                font-size: 11.5px;
+            }
+        }
+
+        /* Spausdinimo stiliai */
+        @media print {
+            body {
+                background: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #preview-modal {
+                position: static !important;
+                background: #ffffff !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                display: block !important;
+            }
+            .a4-sheet {
+                box-shadow: none !important;
+                max-width: 100% !important;
+                width: 100% !important;
+                padding: 10mm !important;
+                margin: 0 !important;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-emerald-500 selection:text-white">
+
+    <!-- ========================================== -->
+    <!-- VIRŠUTINĖ PROGRAMĖLĖS JUOSTA               -->
+    <!-- ========================================== -->
+    <header class="no-print sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+        <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-slate-950 font-bold text-lg shadow">
+                    <i class="fa-solid fa-file-invoice-dollar"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base leading-tight" id="header-title">Naujas dokumentas</h1>
+                    <p class="text-xs text-slate-400" id="header-subtitle">Sąskaitos, aktai ir sąmatos</p>
+                </div>
+            </div>
+            <span id="header-vat-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-800 text-emerald-400 border border-slate-700">
+                Be PVM (IV)
+            </span>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- PAGRINDINIS TURINYS                        -->
+    <!-- ========================================== -->
+    <main class="no-print max-w-3xl mx-auto px-4 pt-4 pb-8">
+
+        <!-- ====================================== -->
+        <!-- 1 SKILTIS: NAUJAS DOKUMENTAS           -->
+        <!-- ====================================== -->
+        <section id="tab-new" class="space-y-4">
+
+            <!-- 1. Dokumento tipas -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">1. Pasirinkite dokumento tipą</label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button type="button" onclick="setDocType('INV')" id="btn-type-INV" class="p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50/60 text-left transition-all flex items-center gap-3">
+                        <i class="fa-solid fa-file-invoice text-emerald-600 text-lg"></i>
+                        <div>
+                            <div class="font-bold text-sm text-slate-900" id="btn-inv-title">Sąskaita faktūra</div>
+                            <div class="text-[11px] text-slate-500" id="btn-inv-sub">Be PVM (IV / MB)</div>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="setDocType('DA')" id="btn-type-DA" class="p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-left transition-all flex items-center gap-3">
+                        <i class="fa-solid fa-clipboard-check text-amber-600 text-lg"></i>
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">Darbų aktas</div>
+                            <div class="text-[11px] text-slate-500">Perdavimo–priėmimo</div>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="setDocType('SAM')" id="btn-type-SAM" class="p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-left transition-all flex items-center gap-3">
+                        <i class="fa-solid fa-calculator text-indigo-600 text-lg"></i>
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">Darbų sąmata</div>
+                            <div class="text-[11px] text-slate-500">Darbai + medžiagos</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Serija, numeris ir datos -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">2. Serija, numeris ir datos</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-600 mb-1">Serija</label>
+                        <input type="text" id="doc-series" value="SF" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold uppercase focus:outline-none focus:border-emerald-500 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-600 mb-1">Numeris</label>
+                        <input type="text" id="doc-number" value="0001" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold focus:outline-none focus:border-emerald-500 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-600 mb-1">Sudarymo data</label>
+                        <input type="date" id="doc-date" onchange="updateDueDate()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500 focus:bg-white">
+                    </div>
+                    <div id="due-days-wrapper">
+                        <label class="block text-xs text-slate-600 mb-1" id="due-days-label">Apmokėti per</label>
+                        <select id="doc-due-days" onchange="updateDueDate()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500 focus:bg-white">
+                            <option value="0">Tą pačią dieną</option>
+                            <option value="7" selected>+7 dienos</option>
+                            <option value="14">+14 dienų</option>
+                            <option value="30">+30 dienų</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Papildomi sąmatos laukai -->
+                <div id="estimate-extra-fields" class="hidden pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-600 mb-1">Objekto pavadinimas / adresas</label>
+                        <input type="text" id="estimate-object" placeholder="Pvz., Gyvenamojo namo vidaus apdaila" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-600 mb-1">Planuojamas darbų atlikimo terminas</label>
+                        <input type="text" id="estimate-duration" placeholder="Pvz., 10 darbo dienų nuo avanso gavimo" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:bg-white">
+                    </div>
+                </div>
+
+                <div class="text-right text-xs text-slate-500" id="due-date-summary-row">
+                    <span id="due-date-prefix">Apmokėti iki:</span> <span id="doc-due-date-text" class="font-bold text-slate-700"></span>
+                </div>
+            </div>
+
+            <!-- 3. Kliento / Užsakovo duomenys -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                <div class="flex items-center justify-between">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">3. Užsakovas / Pirkėjas</label>
+                    <button type="button" onclick="saveCurrentClientToBase()" class="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1">
+                        <i class="fa-solid fa-bookmark"></i> Išsaugoti klientą
+                    </button>
+                </div>
+
+                <!-- Išsaugotų klientų pasirinkimas -->
+                <div class="flex gap-2">
+                    <select id="client-select" onchange="onSelectClient()" class="flex-1 px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:outline-none focus:border-emerald-500 focus:bg-white">
+                        <option value="">-- Pasirinkti iš išsaugotų klientų --</option>
+                    </select>
+                    <button type="button" id="btn-delete-selected-client" onclick="deleteSelectedClient()" class="hidden px-3 py-2.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl text-sm" title="Ištrinti pasirinktą klientą">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div class="sm:col-span-2">
+                        <input type="text" id="buyer-name" placeholder="Kliento pavadinimas arba Vardas Pavardė *" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <input type="text" id="buyer-code" placeholder="Įmonės / asmens kodas" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <input type="text" id="buyer-vat" placeholder="PVM mokėtojo kodas (LT...)" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <input type="text" id="buyer-address" placeholder="Adresas (pvz., Laisvės al. 10, Kaunas)" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <input type="email" id="buyer-email" placeholder="Kliento el. paštas (nebūtina)" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <input type="tel" id="buyer-phone" placeholder="Kliento telefonas (nebūtina)" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Paslaugos / Darbai / Medžiagos -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500" id="items-section-title">4. Paslaugos / Atlikti darbai</label>
+                    <span class="text-xs font-medium text-slate-500" id="vat-hint">Be PVM</span>
+                </div>
+
+                <div id="items-list" class="space-y-3">
+                    <!-- Dinaminės eilutės -->
+                </div>
+
+                <!-- Standartinis pridėjimo mygtukas -->
+                <div id="standard-add-btn-box">
+                    <button type="button" onclick="addLineItem('', 'vnt.', 1, '', 'work')" class="w-full py-2.5 border-2 border-dashed border-slate-300 hover:border-emerald-500 hover:bg-emerald-50/50 text-slate-700 hover:text-emerald-700 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Pridėti eilutę
+                    </button>
+                </div>
+
+                <!-- Sąmatos pridėjimo mygtukai (Darbas vs Medžiaga) -->
+                <div id="estimate-add-btns-box" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" onclick="addLineItem('', 'vnt.', 1, '', 'work')" class="py-2.5 px-3 border-2 border-dashed border-indigo-300 hover:border-indigo-500 bg-indigo-50/40 hover:bg-indigo-50 text-indigo-700 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-hammer"></i> + Pridėti darbą / paslaugą
+                    </button>
+                    <button type="button" onclick="addLineItem('', 'vnt.', 1, '', 'material')" class="py-2.5 px-3 border-2 border-dashed border-amber-300 hover:border-amber-500 bg-amber-50/40 hover:bg-amber-50 text-amber-800 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-boxes-stacked"></i> + Pridėti medžiagą / prekę
+                    </button>
+                </div>
+
+                <!-- Nenumatytų išlaidų rezervas sąmatoje -->
+                <div id="estimate-contingency-box" class="hidden p-3 bg-indigo-50/60 border border-indigo-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <div class="text-xs font-bold text-indigo-950">Nenumatytos išlaidos / rezervas (%)</div>
+                        <div class="text-[11px] text-indigo-700">Pridedama prie darbų ir medžiagų sumos</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select id="estimate-contingency-preset" onchange="onContingencyPresetChange()" class="px-2.5 py-1.5 bg-white border border-indigo-300 rounded-lg text-xs font-bold text-indigo-950 focus:outline-none">
+                            <option value="0" selected>0% (Be rezervo)</option>
+                            <option value="5">5%</option>
+                            <option value="10">10%</option>
+                            <option value="15">15%</option>
+                            <option value="custom">Kitas %</option>
+                        </select>
+                        <input type="number" id="estimate-contingency-custom" min="0" max="100" step="0.5" value="0" oninput="recalculateTotals()" class="hidden w-16 px-2 py-1.5 bg-white border border-indigo-300 rounded-lg text-xs font-bold text-right focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Sumų suvestinė -->
+                <div class="bg-slate-900 text-white p-4 rounded-xl mt-3 space-y-1.5">
+                    <div id="summary-estimate-breakdown" class="hidden space-y-1 pb-2 mb-1.5 border-b border-slate-700/80">
+                        <div class="flex justify-between text-xs text-indigo-300">
+                            <span><i class="fa-solid fa-hammer mr-1.5"></i>Darbų / paslaugų suma:</span>
+                            <span id="summary-works" class="font-semibold">0.00 €</span>
+                        </div>
+                        <div class="flex justify-between text-xs text-amber-300">
+                            <span><i class="fa-solid fa-boxes-stacked mr-1.5"></i>Medžiagų / prekių suma:</span>
+                            <span id="summary-materials" class="font-semibold">0.00 €</span>
+                        </div>
+                        <div class="flex justify-between text-xs text-slate-300" id="summary-contingency-row" style="display: none;">
+                            <span id="summary-contingency-label">Nenumatytos išlaidos (0%):</span>
+                            <span id="summary-contingency" class="font-semibold">0.00 €</span>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between text-xs text-slate-300">
+                        <span>Suma be PVM:</span>
+                        <span id="summary-net" class="font-semibold">0.00 €</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-slate-300" id="summary-vat-row" style="display: none;">
+                        <span>PVM (21%):</span>
+                        <span id="summary-vat" class="font-semibold">0.00 €</span>
+                    </div>
+                    <div class="border-t border-slate-700 pt-2 mt-2 flex justify-between items-center">
+                        <span class="text-sm font-bold" id="summary-grand-label">IŠ VISO MOKĖTI:</span>
+                        <span id="summary-gross" class="text-xl font-bold text-emerald-400">0.00 €</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 italic pt-1" id="summary-words">
+                        Suma žodžiais: Nulis eurų 00 ct
+                    </div>
+                </div>
+
+                <!-- Greitas sąmatos konvertavimas į Sąskaitą arba Darbų aktą -->
+                <div id="estimate-convert-box" class="hidden pt-2">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                        <i class="fa-solid fa-wand-magic-sparkles text-indigo-600 mr-1"></i> Greitas konvertavimas iš sąmatos:
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button type="button" onclick="convertEstimateTo('INV')" class="py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-file-invoice"></i> Perkelti sąmatą į Sąskaitą
+                        </button>
+                        <button type="button" onclick="convertEstimateTo('DA')" class="py-2.5 px-3 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-clipboard-check"></i> Perkelti sąmatą į Darbų aktą
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. Pastabos ir ABIEJŲ ŠALIŲ PARAŠAI EKRANE -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">5. Pastabos / papildomos sąlygos (nebūtina)</label>
+                    <textarea id="doc-notes" rows="2" placeholder="Pvz.: Darbai atlikti kokybiškai ir laiku, pretenzijų neturiu." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500"></textarea>
+                </div>
+
+                <!-- Dvi atskiros parašų sritys: Vykdytojui ir Užsakovui -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                    <!-- 5.1 Vykdytojo / Pardavėjo parašas -->
+                    <div>
+                        <div class="flex items-center justify-between gap-1.5 mb-1.5">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600" id="seller-signature-box-label">
+                                <i class="fa-solid fa-pen-nib text-blue-600 mr-1"></i> Vykdytojo / Pardavėjo parašas
+                            </label>
+                            <div class="flex items-center gap-1">
+                                <button type="button" id="btn-load-default-seller-sig" onclick="applyDefaultSellerSignatureToDoc()" class="hidden text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded-lg transition-colors" title="Įkelti Rekvizituose išsaugotą parašą">
+                                    <i class="fa-solid fa-file-signature mr-0.5"></i> Numatytasis
+                                </button>
+                                <button type="button" onclick="clearSignature('seller')" class="text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 px-2 py-1 rounded-lg transition-colors">
+                                    <i class="fa-solid fa-eraser mr-0.5"></i> Išvalyti
+                                </button>
+                            </div>
+                        </div>
+                        <div class="border-2 border-slate-300 rounded-xl overflow-hidden relative">
+                            <canvas id="seller-signature-canvas" class="signature-pad w-full h-36 block"></canvas>
+                            <div id="seller-signature-hint" class="pointer-events-none absolute inset-0 flex items-center justify-center text-slate-400 text-xs text-center px-3">
+                                Vykdytojas / Pardavėjas pasirašo čia
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 5.2 Užsakovo / Pirkėjo parašas -->
+                    <div>
+                        <div class="flex items-center justify-between gap-1.5 mb-1.5">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600" id="buyer-signature-box-label">
+                                <i class="fa-solid fa-signature text-emerald-600 mr-1"></i> Užsakovo / Pirkėjo parašas
+                            </label>
+                            <button type="button" onclick="clearSignature('buyer')" class="text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 px-2 py-1 rounded-lg transition-colors">
+                                <i class="fa-solid fa-eraser mr-0.5"></i> Išvalyti
+                            </button>
+                        </div>
+                        <div class="border-2 border-slate-300 rounded-xl overflow-hidden relative">
+                            <canvas id="buyer-signature-canvas" class="signature-pad w-full h-36 block"></canvas>
+                            <div id="buyer-signature-hint" class="pointer-events-none absolute inset-0 flex items-center justify-center text-slate-400 text-xs text-center px-3">
+                                Užsakovas / Pirkėjas pasirašo čia
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pagrindinis veiksmų mygtukas -->
+            <button type="button" onclick="generateDocument()" class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white rounded-2xl font-bold text-base shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2.5">
+                <i class="fa-solid fa-file-pdf text-lg"></i>
+                <span>Sugeneruoti dokumentą ir PDF</span>
+            </button>
+        </section>
+
+        <!-- ====================================== -->
+        <!-- 2 SKILTIS: ISTORIJA (ARCHYVAS)         -->
+        <!-- ====================================== -->
+        <section id="tab-history" class="hidden space-y-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Dokumentų istorija</h2>
+                        <p class="text-xs text-slate-500">Visos išrašytos sąskaitos, aktai ir sąmatos</p>
+                    </div>
+                    <span id="history-total-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">0 dok.</span>
+                </div>
+
+                <!-- Paieška -->
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" id="history-search" oninput="renderHistoryList()" placeholder="Ieškoti pagal klientą, seriją, numerį, objektą..." class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500 focus:bg-white">
+                </div>
+
+                <!-- Filtrai pagal dokumento tipą -->
+                <div class="flex gap-1.5 overflow-x-auto pb-1">
+                    <button type="button" onclick="setHistoryFilter('ALL')" id="hist-filter-ALL" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white whitespace-nowrap transition-colors">Visi</button>
+                    <button type="button" onclick="setHistoryFilter('INV')" id="hist-filter-INV" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 whitespace-nowrap transition-colors">Sąskaitos</button>
+                    <button type="button" onclick="setHistoryFilter('DA')" id="hist-filter-DA" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 whitespace-nowrap transition-colors">Darbų aktai</button>
+                    <button type="button" onclick="setHistoryFilter('SAM')" id="hist-filter-SAM" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 whitespace-nowrap transition-colors">Sąmatos</button>
+                    <button type="button" onclick="setHistoryFilter('UNPAID')" id="hist-filter-UNPAID" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 whitespace-nowrap transition-colors">Neapmokėtos</button>
+                </div>
+
+                <!-- Greita suvestinė -->
+                <div class="grid grid-cols-2 gap-2.5 pt-1">
+                    <div class="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl">
+                        <div class="text-[11px] font-medium text-emerald-800">Apmokėtos sąskaitos</div>
+                        <div id="history-sum-paid" class="text-base font-bold text-emerald-700 mt-0.5">0.00 €</div>
+                    </div>
+                    <div class="p-3 bg-amber-50/70 border border-amber-200 rounded-xl">
+                        <div class="text-[11px] font-medium text-amber-800">Laukia apmokėjimo</div>
+                        <div id="history-sum-unpaid" class="text-base font-bold text-amber-700 mt-0.5">0.00 €</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dokumentų kortelių sąrašas -->
+            <div id="history-list" class="space-y-3"></div>
+        </section>
+
+        <!-- ====================================== -->
+        <!-- 3 SKILTIS: KLIENTAI                    -->
+        <!-- ====================================== -->
+        <section id="tab-clients" class="hidden space-y-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Klientų sąrašas</h2>
+                        <p class="text-xs text-slate-500">Išsaugoti pirkėjai ir užsakovai</p>
+                    </div>
+                    <button type="button" onclick="openClientModal()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-plus"></i> Naujas klientas
+                    </button>
+                </div>
+
+                <!-- Klientų paieška -->
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" id="clients-search" oninput="renderClientsList()" placeholder="Ieškoti pagal pavadinimą, kodą, adresą..." class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500 focus:bg-white">
+                </div>
+            </div>
+
+            <!-- Klientų kortelės -->
+            <div id="clients-list" class="space-y-2.5"></div>
+        </section>
+
+        <!-- ====================================== -->
+        <!-- 4 SKILTIS: MANO REKVIZITAI             -->
+        <!-- ====================================== -->
+        <section id="tab-settings" class="hidden space-y-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Mano rekvizitai</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Šie duomenys automatiškai įrašomi į sąskaitas, darbų aktus ir sąmatas.</p>
+                </div>
+
+                <!-- PVM mokėtojo jungiklis -->
+                <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="font-bold text-sm text-slate-800">Esu PVM mokėtojas (21%)</div>
+                        <div class="text-xs text-slate-500">Įjungus automatiškai skaičiuojamas 21% PVM</div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="seller-is-vat" onchange="toggleSellerVatField()" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                    </label>
+                </div>
+
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Vardas Pavardė / Įmonės pavadinimas *</label>
+                        <input type="text" id="seller-name" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">IV pažymos Nr. / Įmonės kodas *</label>
+                            <input type="text" id="seller-code" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                        </div>
+                        <div id="seller-vat-box" class="hidden">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Jūsų PVM mokėtojo kodas</label>
+                            <input type="text" id="seller-vat" placeholder="LT1000..." class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Adresas *</label>
+                        <input type="text" id="seller-address" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Telefonas</label>
+                            <input type="tel" id="seller-phone" placeholder="+370 600 00000" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">El. paštas</label>
+                            <input type="email" id="seller-email" placeholder="vardas@imone.lt" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Banko pavadinimas</label>
+                            <input type="text" id="seller-bank" placeholder="Swedbank / SEB / Revolut" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Banko sąskaita (IBAN) *</label>
+                            <input type="text" id="seller-iban" placeholder="LT..." class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Numatytasis Vykdytojo / Pardavėjo parašas -->
+                <div class="pt-3 border-t border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-700">Numatytasis Vykdytojo / Pardavėjo parašas</div>
+                            <div class="text-[11px] text-slate-500">Išsaugojus bus automatiškai įkeliamas į kiekvieną naują dokumentą</div>
+                        </div>
+                        <button type="button" onclick="clearSignature('defaultSeller')" class="text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg transition-colors">
+                            <i class="fa-solid fa-eraser mr-1"></i> Išvalyti
+                        </button>
+                    </div>
+                    <div class="border-2 border-slate-300 rounded-xl overflow-hidden relative">
+                        <canvas id="default-seller-signature-canvas" class="signature-pad w-full h-32 block"></canvas>
+                        <div id="default-seller-signature-hint" class="pointer-events-none absolute inset-0 flex items-center justify-center text-slate-400 text-xs text-center px-3">
+                            Pasirašykite čia, jei norite išsaugoti nuolatinį Vykdytojo parašą
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" onclick="saveSellerSettings()" class="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-sm shadow transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-check"></i> Išsaugoti rekvizitus ir parašą
+                </button>
+
+                <!-- Serijų skaitliukai -->
+                <div class="pt-4 border-t border-slate-200 space-y-3">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Kito dokumento numeracijos skaitliukai</div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">SF (be PVM)</label>
+                            <input type="number" min="1" id="counter-SF" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">PVM sąskaita</label>
+                            <input type="number" min="1" id="counter-PVM" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Darbų aktas</label>
+                            <input type="number" min="1" id="counter-DA" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Darbų sąmata</label>
+                            <input type="number" min="1" id="counter-SAM" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-sm font-bold">
+                        </div>
+                    </div>
+                    <button type="button" onclick="saveCountersSettings()" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-xs transition-colors">
+                        Atnaujinti numeracijos skaitliukus
+                    </button>
+                </div>
+
+                <!-- Atsarginė duomenų kopija (JSON) -->
+                <div class="pt-4 border-t border-slate-200 space-y-2.5">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Duomenų atsarginė kopija (JSON)</div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" onclick="exportBackupJson()" class="py-2.5 px-3 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-file-export"></i> Eksportuoti kopiją
+                        </button>
+                        <label class="py-2.5 px-3 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-file-import"></i> Importuoti kopiją
+                            <input type="file" accept=".json" onchange="importBackupJson(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- APATINĖ NAVIGACIJA (4 SKIRTUKAI)           -->
+    <!-- ========================================== -->
+    <nav class="no-print fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+        <div class="max-w-3xl mx-auto grid grid-cols-4 h-16">
+            <button type="button" onclick="switchTab('new')" id="nav-new" class="flex flex-col items-center justify-center gap-1 text-emerald-600 font-bold">
+                <i class="fa-solid fa-file-circle-plus text-lg"></i>
+                <span class="text-[11px]">Dokumentas</span>
+            </button>
+            <button type="button" onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 font-medium">
+                <i class="fa-solid fa-clock-rotate-left text-lg"></i>
+                <span class="text-[11px]">Istorija</span>
+            </button>
+            <button type="button" onclick="switchTab('clients')" id="nav-clients" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 font-medium">
+                <i class="fa-solid fa-users text-lg"></i>
+                <span class="text-[11px]">Klientai</span>
+            </button>
+            <button type="button" onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 font-medium">
+                <i class="fa-solid fa-building-user text-lg"></i>
+                <span class="text-[11px]">Rekvizitai</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ========================================== -->
+    <!-- KLIENTO PRIDĖJIMO / REDAGAVIMO MODALAS     -->
+    <!-- ========================================== -->
+    <div id="client-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl p-5 space-y-3.5 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 id="client-modal-title" class="font-bold text-base text-slate-900">Naujas klientas</h3>
+                <button type="button" onclick="closeClientModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <input type="hidden" id="modal-client-id">
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Pavadinimas / Vardas Pavardė *</label>
+                    <input type="text" id="modal-client-name" placeholder="Pvz., UAB „Statybos darbai“" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Įmonės / asmens kodas</label>
+                        <input type="text" id="modal-client-code" placeholder="300000000" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">PVM mokėtojo kodas</label>
+                        <input type="text" id="modal-client-vat" placeholder="LT1000..." class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Adresas</label>
+                    <input type="text" id="modal-client-address" placeholder="Gatvė, namo nr., miestas" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">El. paštas</label>
+                        <input type="email" id="modal-client-email" placeholder="info@klientas.lt" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Telefonas</label>
+                        <input type="tel" id="modal-client-phone" placeholder="+370 600 00000" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-2.5 pt-2">
+                <button type="button" onclick="closeClientModal()" class="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-sm">Atšaukti</button>
+                <button type="button" onclick="saveClientFromModal()" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow">Išsaugoti klientą</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- A4 PERŽIŪROS IR PDF MODALAS                -->
+    <!-- ========================================== -->
+    <div id="preview-modal" class="hidden fixed inset-0 z-50 bg-slate-900/95 overflow-y-auto">
+        <!-- Viršutinė veiksmų juosta -->
+        <div class="no-print sticky top-0 z-20 bg-slate-950 text-white px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onclick="closePreview()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-arrow-left"></i> Grįžti
+            </button>
+
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="sharePdfFile()" id="btn-share-pdf" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow">
+                    <i class="fa-solid fa-share-nodes"></i> Dalintis PDF
+                </button>
+                <button type="button" onclick="downloadPdfFile()" id="btn-download-pdf" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow">
+                    <i class="fa-solid fa-download"></i> Atsisiųsti PDF
+                </button>
+                <button type="button" onclick="window.print()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 rounded-xl text-xs font-bold" title="Spausdinti">
+                    <i class="fa-solid fa-print"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- A4 Dokumento konteineris -->
+        <div class="p-3 sm:p-6">
+            <div id="a4-document-container" class="a4-sheet">
+                <!-- Dinamiškai sugeneruotas dokumentas su lietuviškais simboliais -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Pranešimo juosta (Toast) -->
+    <div id="toast" class="no-print fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 text-white px-4 py-2.5 rounded-full shadow-xl text-xs font-semibold flex items-center gap-2 border border-slate-700">
+        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toast-text">Išsaugota!</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // LOCALSTORAGE RAKTAI IR PRADINIAI DUOMENYS
+        // ==========================================
+        const KEYS = {
+            SELLER: 'lt_saskaitos_seller_v4',
+            CLIENTS: 'lt_saskaitos_clients_v4',
+            COUNTERS: 'lt_saskaitos_counters_v4',
+            HISTORY: 'lt_saskaitos_history_v4'
+        };
+
+        let activeDocMode = 'INV'; // 'INV', 'DA', 'SAM'
+        let activeHistoryFilter = 'ALL';
+        let lastGeneratedDoc = null;
+
+        const defaultSeller = {
+            isVatPayer: false,
+            name: 'Vardenis Pavardenis (Individuali veikla)',
+            code: '123456',
+            vat: '',
+            address: 'Vilniaus g. 1, LT-01102 Vilnius',
+            phone: '+370 600 00000',
+            email: 'vardas@pastas.lt',
+            bank: 'Swedbank AB',
+            iban: 'LT127300010000000000',
+            defaultSignatureImg: null
+        };
+
+        const defaultClients = [
+            {
+                id: 'cl_1',
+                name: 'UAB „Ąžuolo statyba“',
+                code: '304123456',
+                vat: 'LT100012345611',
+                address: 'Švitrigailos g. 11A, Vilnius',
+                email: 'info@azuolostatyba.lt',
+                phone: '+370 612 34567'
+            },
+            {
+                id: 'cl_2',
+                name: 'MB „Švarūs sprendimai“',
+                code: '305987654',
+                vat: '',
+                address: 'Žemaičių pl. 45, Kaunas',
+                email: 'uzsakymai@svarus.lt',
+                phone: '+370 698 76543'
+            }
+        ];
+
+        const defaultCounters = {
+            SF: 1,
+            PVM: 1,
+            DA: 1,
+            SAM: 1
+        };
+
+        // ==========================================
+        // PALEIDIMAS (WINDOW.ONLOAD)
+        // ==========================================
+        window.onload = function() {
+            if (!localStorage.getItem(KEYS.SELLER)) {
+                localStorage.setItem(KEYS.SELLER, JSON.stringify(defaultSeller));
+            }
+            if (!localStorage.getItem(KEYS.CLIENTS)) {
+                localStorage.setItem(KEYS.CLIENTS, JSON.stringify(defaultClients));
+            }
+            if (!localStorage.getItem(KEYS.COUNTERS)) {
+                localStorage.setItem(KEYS.COUNTERS, JSON.stringify(defaultCounters));
+            }
+            if (!localStorage.getItem(KEYS.HISTORY)) {
+                localStorage.setItem(KEYS.HISTORY, JSON.stringify([]));
+            }
+
+            // Paruošiame visas 3 parašų drobes (Vykdytojo dokumente, Užsakovo dokumente, Numatytojo rekvizituose)
+            setupAllSignaturePads();
+
+            loadSellerSettingsUI();
+            refreshClientsDropdown();
+            renderClientsList();
+            renderHistoryList();
+
+            // Nustatyti šiandienos datą
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('doc-date').value = today;
+            updateDueDate();
+
+            // Pradinis režimas
+            setDocType('INV');
+
+            // Pradinė paslaugos eilutė
+            addLineItem('Atlikti montavimo ir apdailos darbai', 'vnt.', 1, 100.00, 'work');
+
+            // Jei rekvizituose išsaugotas numatytasis Vykdytojo parašas – įkeliame jį į naują dokumentą
+            const s = getSeller();
+            if (s.defaultSignatureImg) {
+                loadImageToPad('seller', s.defaultSignatureImg);
+            }
+        };
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-text').textContent = message;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3200);
+        }
+
+        // ==========================================
+        // NAVIGACIJA TARP 4 SKILČIŲ
+        // ==========================================
+        function switchTab(tab) {
+            const tabs = ['new', 'history', 'clients', 'settings'];
+            tabs.forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+                const navBtn = document.getElementById(`nav-${t}`);
+                if (t === tab) {
+                    navBtn.className = 'flex flex-col items-center justify-center gap-1 text-emerald-600 font-bold';
+                } else {
+                    navBtn.className = 'flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 font-medium';
+                }
+            });
+
+            if (tab === 'new') {
+                document.getElementById('header-title').textContent = 'Naujas dokumentas';
+                document.getElementById('header-subtitle').textContent = 'Sąskaitos, aktai ir sąmatos';
+                setTimeout(() => {
+                    resizePad('seller');
+                    resizePad('buyer');
+                }, 50);
+            } else if (tab === 'history') {
+                document.getElementById('header-title').textContent = 'Dokumentų istorija';
+                document.getElementById('header-subtitle').textContent = 'Išrašytų dokumentų archyvas';
+                renderHistoryList();
+            } else if (tab === 'clients') {
+                document.getElementById('header-title').textContent = 'Klientai';
+                document.getElementById('header-subtitle').textContent = 'Pirkėjų ir užsakovų bazė';
+                renderClientsList();
+            } else if (tab === 'settings') {
+                document.getElementById('header-title').textContent = 'Mano rekvizitai';
+                document.getElementById('header-subtitle').textContent = 'Pardavėjo / vykdytojo duomenys';
+                loadSellerSettingsUI();
+                setTimeout(() => resizePad('defaultSeller'), 50);
+            }
+        }
+
+        // ==========================================
+        // TRIJŲ PARAŠŲ DROBIŲ VALDYMAS (VYKDYTOJAS, UŽSAKOVAS, NUMATYTASIS)
+        // ==========================================
+        const sigPads = {
+            seller: {
+                canvasId: 'seller-signature-canvas',
+                hintId: 'seller-signature-hint',
+                canvas: null,
+                ctx: null,
+                isDrawing: false,
+                hasSigned: false,
+                dataUrl: null
+            },
+            buyer: {
+                canvasId: 'buyer-signature-canvas',
+                hintId: 'buyer-signature-hint',
+                canvas: null,
+                ctx: null,
+                isDrawing: false,
+                hasSigned: false,
+                dataUrl: null
+            },
+            defaultSeller: {
+                canvasId: 'default-seller-signature-canvas',
+                hintId: 'default-seller-signature-hint',
+                canvas: null,
+                ctx: null,
+                isDrawing: false,
+                hasSigned: false,
+                dataUrl: null
+            }
+        };
+
+        function setupAllSignaturePads() {
+            Object.keys(sigPads).forEach(key => {
+                const pad = sigPads[key];
+                pad.canvas = document.getElementById(pad.canvasId);
+                if (!pad.canvas) return;
+                pad.ctx = pad.canvas.getContext('2d');
+                resizePad(key);
+
+                const getPt = (e) => {
+                    const rect = pad.canvas.getBoundingClientRect();
+                    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+                };
+
+                const start = (e) => {
+                    pad.isDrawing = true;
+                    pad.hasSigned = true;
+                    document.getElementById(pad.hintId).classList.add('hidden');
+                    const p = getPt(e);
+                    pad.ctx.beginPath();
+                    pad.ctx.moveTo(p.x, p.y);
+                };
+
+                const move = (e) => {
+                    if (!pad.isDrawing) return;
+                    const p = getPt(e);
+                    pad.ctx.lineTo(p.x, p.y);
+                    pad.ctx.stroke();
+                };
+
+                const end = () => {
+                    if (!pad.isDrawing) return;
+                    pad.isDrawing = false;
+                    pad.ctx.closePath();
+                    if (pad.hasSigned) {
+                        pad.dataUrl = pad.canvas.toDataURL('image/png');
+                    }
+                };
+
+                pad.canvas.addEventListener('mousedown', start);
+                pad.canvas.addEventListener('mousemove', move);
+                pad.canvas.addEventListener('mouseup', end);
+                pad.canvas.addEventListener('mouseout', end);
+
+                pad.canvas.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    start(e.touches[0]);
+                }, { passive: false });
+
+                pad.canvas.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    move(e.touches[0]);
+                }, { passive: false });
+
+                pad.canvas.addEventListener('touchend', end);
+            });
+
+            window.addEventListener('resize', () => {
+                Object.keys(sigPads).forEach(key => resizePad(key));
+            });
+        }
+
+        function resizePad(key) {
+            const pad = sigPads[key];
+            if (!pad || !pad.canvas) return;
+            const rect = pad.canvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+
+            const savedImg = pad.hasSigned ? (pad.dataUrl || pad.canvas.toDataURL('image/png')) : null;
+            pad.canvas.width = rect.width;
+            pad.canvas.height = rect.height;
+            pad.ctx.strokeStyle = '#0f172a';
+            pad.ctx.lineWidth = 2.5;
+            pad.ctx.lineCap = 'round';
+            pad.ctx.lineJoin = 'round';
+
+            if (savedImg) {
+                const img = new Image();
+                img.onload = () => {
+                    pad.ctx.drawImage(img, 0, 0, pad.canvas.width, pad.canvas.height);
+                };
+                img.src = savedImg;
+            }
+        }
+
+        function clearSignature(key) {
+            const pad = sigPads[key];
+            if (!pad || !pad.canvas || !pad.ctx) return;
+            pad.ctx.clearRect(0, 0, pad.canvas.width, pad.canvas.height);
+            pad.hasSigned = false;
+            pad.dataUrl = null;
+            document.getElementById(pad.hintId).classList.remove('hidden');
+        }
+
+        function loadImageToPad(key, dataUrl) {
+            const pad = sigPads[key];
+            if (!pad || !pad.canvas) return;
+            if (!dataUrl) {
+                clearSignature(key);
+                return;
+            }
+            pad.hasSigned = true;
+            pad.dataUrl = dataUrl;
+            document.getElementById(pad.hintId).classList.add('hidden');
+            const rect = pad.canvas.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                pad.canvas.width = rect.width;
+                pad.canvas.height = rect.height;
+                pad.ctx.strokeStyle = '#0f172a';
+                pad.ctx.lineWidth = 2.5;
+                pad.ctx.lineCap = 'round';
+                pad.ctx.lineJoin = 'round';
+                const img = new Image();
+                img.onload = () => {
+                    pad.ctx.drawImage(img, 0, 0, pad.canvas.width, pad.canvas.height);
+                };
+                img.src = dataUrl;
+            }
+        }
+
+        function getSignatureDataUrl(key) {
+            const pad = sigPads[key];
+            if (!pad || !pad.hasSigned) return null;
+            if (pad.canvas && pad.canvas.width > 0) {
+                pad.dataUrl = pad.canvas.toDataURL('image/png');
+            }
+            return pad.dataUrl;
+        }
+
+        function applyDefaultSellerSignatureToDoc() {
+            const s = getSeller();
+            if (!s.defaultSignatureImg) {
+                showToast('Rekvizituose nėra išsaugoto numatytojo parašo');
+                return;
+            }
+            loadImageToPad('seller', s.defaultSignatureImg);
+            showToast('Įkeltas numatytasis Vykdytojo parašas!');
+        }
+
+        // ==========================================
+        // PARDAVĖJO / VYKDYTOJO REKVIZITAI
+        // ==========================================
+        function getSeller() {
+            return JSON.parse(localStorage.getItem(KEYS.SELLER)) || defaultSeller;
+        }
+
+        function toggleSellerVatField() {
+            const isVat = document.getElementById('seller-is-vat').checked;
+            document.getElementById('seller-vat-box').classList.toggle('hidden', !isVat);
+        }
+
+        function loadSellerSettingsUI() {
+            const s = getSeller();
+            document.getElementById('seller-is-vat').checked = !!s.isVatPayer;
+            document.getElementById('seller-name').value = s.name || '';
+            document.getElementById('seller-code').value = s.code || '';
+            document.getElementById('seller-vat').value = s.vat || '';
+            document.getElementById('seller-address').value = s.address || '';
+            document.getElementById('seller-phone').value = s.phone || '';
+            document.getElementById('seller-email').value = s.email || '';
+            document.getElementById('seller-bank').value = s.bank || '';
+            document.getElementById('seller-iban').value = s.iban || '';
+            toggleSellerVatField();
+
+            // Numatytasis Vykdytojo parašas
+            const defaultBtn = document.getElementById('btn-load-default-seller-sig');
+            if (s.defaultSignatureImg) {
+                loadImageToPad('defaultSeller', s.defaultSignatureImg);
+                defaultBtn.classList.remove('hidden');
+            } else {
+                clearSignature('defaultSeller');
+                defaultBtn.classList.add('hidden');
+            }
+
+            const counters = getCounters();
+            document.getElementById('counter-SF').value = counters.SF || 1;
+            document.getElementById('counter-PVM').value = counters.PVM || 1;
+            document.getElementById('counter-DA').value = counters.DA || 1;
+            document.getElementById('counter-SAM').value = counters.SAM || 1;
+
+            document.getElementById('header-vat-badge').textContent = s.isVatPayer ? 'PVM mokėtojas (21%)' : 'Be PVM (IV)';
+            document.getElementById('btn-inv-title').textContent = s.isVatPayer ? 'PVM sąskaita' : 'Sąskaita faktūra';
+            document.getElementById('btn-inv-sub').textContent = s.isVatPayer ? 'Su 21% PVM' : 'Be PVM (IV / MB)';
+        }
+
+        function saveSellerSettings() {
+            const isVat = document.getElementById('seller-is-vat').checked;
+            const defaultSig = getSignatureDataUrl('defaultSeller');
+
+            const sellerData = {
+                isVatPayer: isVat,
+                name: document.getElementById('seller-name').value.trim(),
+                code: document.getElementById('seller-code').value.trim(),
+                vat: document.getElementById('seller-vat').value.trim(),
+                address: document.getElementById('seller-address').value.trim(),
+                phone: document.getElementById('seller-phone').value.trim(),
+                email: document.getElementById('seller-email').value.trim(),
+                bank: document.getElementById('seller-bank').value.trim(),
+                iban: document.getElementById('seller-iban').value.trim(),
+                defaultSignatureImg: defaultSig
+            };
+
+            localStorage.setItem(KEYS.SELLER, JSON.stringify(sellerData));
+            loadSellerSettingsUI();
+            if (defaultSig && !sigPads.seller.hasSigned) {
+                loadImageToPad('seller', defaultSig);
+            }
+            setDocType(activeDocMode);
+            showToast('Rekvizitai ir parašas sėkmingai išsaugoti!');
+        }
+
+        function saveCountersSettings() {
+            const updated = {
+                SF: Math.max(1, parseInt(document.getElementById('counter-SF').value, 10) || 1),
+                PVM: Math.max(1, parseInt(document.getElementById('counter-PVM').value, 10) || 1),
+                DA: Math.max(1, parseInt(document.getElementById('counter-DA').value, 10) || 1),
+                SAM: Math.max(1, parseInt(document.getElementById('counter-SAM').value, 10) || 1)
+            };
+            localStorage.setItem(KEYS.COUNTERS, JSON.stringify(updated));
+            setDocType(activeDocMode);
+            showToast('Numeracijos skaitliukai atnaujinti!');
+        }
+
+        function exportBackupJson() {
+            const backup = {
+                exportedAt: new Date().toISOString(),
+                seller: getSeller(),
+                clients: getClients(),
+                counters: getCounters(),
+                history: getHistory()
+            };
+            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `saskaitos_kopija_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Atsarginė kopija eksportuota!');
+        }
+
+        function importBackupJson(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.seller) localStorage.setItem(KEYS.SELLER, JSON.stringify(data.seller));
+                    if (Array.isArray(data.clients)) localStorage.setItem(KEYS.CLIENTS, JSON.stringify(data.clients));
+                    if (data.counters) localStorage.setItem(KEYS.COUNTERS, JSON.stringify(data.counters));
+                    if (Array.isArray(data.history)) localStorage.setItem(KEYS.HISTORY, JSON.stringify(data.history));
+
+                    loadSellerSettingsUI();
+                    refreshClientsDropdown();
+                    renderClientsList();
+                    renderHistoryList();
+                    setDocType(activeDocMode);
+                    showToast('Duomenys sėkmingai atkurti iš kopijos!');
+                } catch (err) {
+                    showToast('Netinkamas atsarginės kopijos failas!');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // ==========================================
+        // KLIENTŲ BAZĖ IR KLIENTŲ LANGAS
+        // ==========================================
+        function getClients() {
+            return JSON.parse(localStorage.getItem(KEYS.CLIENTS)) || [];
+        }
+
+        function saveClients(list) {
+            localStorage.setItem(KEYS.CLIENTS, JSON.stringify(list));
+            refreshClientsDropdown();
+            renderClientsList();
+        }
+
+        function refreshClientsDropdown() {
+            const clients = getClients();
+            const select = document.getElementById('client-select');
+            const currentVal = select.value;
+            select.innerHTML = `<option value="">-- Pasirinkti iš išsaugotų klientų (${clients.length}) --</option>` +
+                clients.map(c => `<option value="${c.id}">${escapeHtml(c.name)} ${c.code ? '(' + escapeHtml(c.code) + ')' : ''}</option>`).join('');
+            if (clients.some(c => c.id === currentVal)) {
+                select.value = currentVal;
+            } else {
+                document.getElementById('btn-delete-selected-client').classList.add('hidden');
+            }
+        }
+
+        function onSelectClient() {
+            const id = document.getElementById('client-select').value;
+            const delBtn = document.getElementById('btn-delete-selected-client');
+            if (!id) {
+                delBtn.classList.add('hidden');
+                return;
+            }
+            const client = getClients().find(c => c.id === id);
+            if (client) {
+                fillBuyerForm(client);
+                delBtn.classList.remove('hidden');
+            }
+        }
+
+        function fillBuyerForm(client) {
+            if (!client) return;
+            document.getElementById('buyer-name').value = client.name || '';
+            document.getElementById('buyer-code').value = client.code || '';
+            document.getElementById('buyer-vat').value = client.vat || '';
+            document.getElementById('buyer-address').value = client.address || '';
+            document.getElementById('buyer-email').value = client.email || '';
+            document.getElementById('buyer-phone').value = client.phone || '';
+        }
+
+        function saveCurrentClientToBase() {
+            const name = document.getElementById('buyer-name').value.trim();
+            if (!name) {
+                showToast('Įveskite kliento pavadinimą!');
+                return;
+            }
+
+            const clients = getClients();
+            const newClient = {
+                id: 'cl_' + Date.now(),
+                name: name,
+                code: document.getElementById('buyer-code').value.trim(),
+                vat: document.getElementById('buyer-vat').value.trim(),
+                address: document.getElementById('buyer-address').value.trim(),
+                email: document.getElementById('buyer-email').value.trim(),
+                phone: document.getElementById('buyer-phone').value.trim()
+            };
+
+            const existingIdx = clients.findIndex(c => c.name.toLowerCase() === name.toLowerCase());
+            if (existingIdx !== -1) {
+                newClient.id = clients[existingIdx].id;
+                clients[existingIdx] = newClient;
+            } else {
+                clients.unshift(newClient);
+            }
+
+            saveClients(clients);
+            document.getElementById('client-select').value = newClient.id;
+            document.getElementById('btn-delete-selected-client').classList.remove('hidden');
+            showToast('Klientas išsaugotas sąraše!');
+        }
+
+        function deleteSelectedClient() {
+            const id = document.getElementById('client-select').value;
+            if (!id) return;
+            deleteClientById(id);
+        }
+
+        function deleteClientById(id) {
+            const filtered = getClients().filter(c => c.id !== id);
+            saveClients(filtered);
+            showToast('Klientas pašalintas iš sąrašo');
+        }
+
+        function openClientModal(clientId = null) {
+            const modal = document.getElementById('client-modal');
+            const title = document.getElementById('client-modal-title');
+            if (clientId) {
+                const c = getClients().find(item => item.id === clientId);
+                if (!c) return;
+                title.textContent = 'Redaguoti klientą';
+                document.getElementById('modal-client-id').value = c.id;
+                document.getElementById('modal-client-name').value = c.name || '';
+                document.getElementById('modal-client-code').value = c.code || '';
+                document.getElementById('modal-client-vat').value = c.vat || '';
+                document.getElementById('modal-client-address').value = c.address || '';
+                document.getElementById('modal-client-email').value = c.email || '';
+                document.getElementById('modal-client-phone').value = c.phone || '';
+            } else {
+                title.textContent = 'Naujas klientas';
+                document.getElementById('modal-client-id').value = '';
+                document.getElementById('modal-client-name').value = '';
+                document.getElementById('modal-client-code').value = '';
+                document.getElementById('modal-client-vat').value = '';
+                document.getElementById('modal-client-address').value = '';
+                document.getElementById('modal-client-email').value = '';
+                document.getElementById('modal-client-phone').value = '';
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeClientModal() {
+            document.getElementById('client-modal').classList.add('hidden');
+        }
+
+        function saveClientFromModal() {
+            const name = document.getElementById('modal-client-name').value.trim();
+            if (!name) {
+                showToast('Įveskite kliento pavadinimą!');
+                return;
+            }
+            const id = document.getElementById('modal-client-id').value;
+            const clients = getClients();
+            const payload = {
+                id: id || ('cl_' + Date.now()),
+                name: name,
+                code: document.getElementById('modal-client-code').value.trim(),
+                vat: document.getElementById('modal-client-vat').value.trim(),
+                address: document.getElementById('modal-client-address').value.trim(),
+                email: document.getElementById('modal-client-email').value.trim(),
+                phone: document.getElementById('modal-client-phone').value.trim()
+            };
+
+            if (id) {
+                const idx = clients.findIndex(c => c.id === id);
+                if (idx !== -1) clients[idx] = payload;
+            } else {
+                clients.unshift(payload);
+            }
+
+            saveClients(clients);
+            closeClientModal();
+            showToast(id ? 'Kliento duomenys atnaujinti!' : 'Naujas klientas pridėtas!');
+        }
+
+        function useClientForNewDoc(clientId) {
+            const client = getClients().find(c => c.id === clientId);
+            if (!client) return;
+            fillBuyerForm(client);
+            document.getElementById('client-select').value = client.id;
+            document.getElementById('btn-delete-selected-client').classList.remove('hidden');
+            switchTab('new');
+            showToast(`Pasirinktas klientas: ${client.name}`);
+        }
+
+        function renderClientsList() {
+            const container = document.getElementById('clients-list');
+            if (!container) return;
+            const query = (document.getElementById('clients-search')?.value || '').trim().toLowerCase();
+            const clients = getClients().filter(c => {
+                if (!query) return true;
+                return (c.name || '').toLowerCase().includes(query) ||
+                       (c.code || '').toLowerCase().includes(query) ||
+                       (c.address || '').toLowerCase().includes(query) ||
+                       (c.phone || '').toLowerCase().includes(query);
+            });
+
+            if (clients.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white p-8 rounded-2xl border border-slate-200 text-center space-y-2">
+                        <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-xl">
+                            <i class="fa-solid fa-users-slash"></i>
+                        </div>
+                        <div class="font-bold text-sm text-slate-700">Klientų nerasta</div>
+                        <p class="text-xs text-slate-500">Pridėkite naują klientą paspaudę mygtuką viršuje.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = clients.map(c => `
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">${escapeHtml(c.name)}</div>
+                            <div class="text-xs text-slate-500 mt-0.5 space-x-2">
+                                ${c.code ? `<span>Kodas: <strong class="text-slate-700">${escapeHtml(c.code)}</strong></span>` : ''}
+                                ${c.vat ? `<span>PVM: <strong class="text-slate-700">${escapeHtml(c.vat)}</strong></span>` : ''}
+                            </div>
+                            ${c.address ? `<div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(c.address)}</div>` : ''}
+                            ${(c.phone || c.email) ? `<div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-address-book text-slate-400 mr-1"></i>${escapeHtml([c.phone, c.email].filter(Boolean).join(' • '))}</div>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button type="button" onclick="openClientModal('${c.id}')" class="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Redaguoti">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button type="button" onclick="deleteClientById('${c.id}')" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="Ištrinti">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="button" onclick="useClientForNewDoc('${c.id}')" class="w-full py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-file-circle-plus"></i> Išrašyti dokumentą šiam klientui
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================
+        // DOKUMENTŲ ISTORIJA (ARCHYVAS)
+        // ==========================================
+        function getHistory() {
+            return JSON.parse(localStorage.getItem(KEYS.HISTORY)) || [];
+        }
+
+        function saveToHistory(doc) {
+            const history = getHistory();
+            const record = {
+                ...doc,
+                id: 'doc_' + Date.now(),
+                status: doc.mode === 'DA' ? 'signed' : 'unpaid',
+                createdAt: new Date().toISOString()
+            };
+            history.unshift(record);
+            localStorage.setItem(KEYS.HISTORY, JSON.stringify(history));
+            renderHistoryList();
+            return record;
+        }
+
+        function setHistoryFilter(filter) {
+            activeHistoryFilter = filter;
+            ['ALL', 'INV', 'DA', 'SAM', 'UNPAID'].forEach(f => {
+                const btn = document.getElementById(`hist-filter-${f}`);
+                if (!btn) return;
+                if (f === filter) {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white whitespace-nowrap transition-colors';
+                } else if (f === 'UNPAID') {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 whitespace-nowrap transition-colors';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 whitespace-nowrap transition-colors';
+                }
+            });
+            renderHistoryList();
+        }
+
+        function toggleHistoryDocStatus(docId) {
+            const history = getHistory();
+            const idx = history.findIndex(d => d.id === docId);
+            if (idx === -1) return;
+            history[idx].status = (history[idx].status === 'paid') ? 'unpaid' : 'paid';
+            localStorage.setItem(KEYS.HISTORY, JSON.stringify(history));
+            renderHistoryList();
+            showToast(history[idx].status === 'paid' ? 'Pažymėta kaip apmokėta / patvirtinta!' : 'Pažymėta kaip neapmokėta');
+        }
+
+        function deleteHistoryDoc(docId) {
+            const filtered = getHistory().filter(d => d.id !== docId);
+            localStorage.setItem(KEYS.HISTORY, JSON.stringify(filtered));
+            renderHistoryList();
+            showToast('Dokumentas pašalintas iš istorijos');
+        }
+
+        function openHistoryDocPreview(docId) {
+            const doc = getHistory().find(d => d.id === docId);
+            if (!doc) return;
+            lastGeneratedDoc = doc;
+            renderA4Preview(doc);
+            document.getElementById('preview-modal').classList.remove('hidden');
+        }
+
+        function loadHistoryDocToForm(docId, overrideMode = null) {
+            const doc = getHistory().find(d => d.id === docId);
+            if (!doc) return;
+
+            fillBuyerForm(doc.buyer);
+            document.getElementById('doc-notes').value = doc.notes || '';
+            document.getElementById('estimate-object').value = doc.estimateObject || '';
+            document.getElementById('estimate-duration').value = doc.estimateDuration || '';
+
+            const list = document.getElementById('items-list');
+            list.innerHTML = '';
+            (doc.items || []).forEach(item => {
+                addLineItem(item.name, item.unit, item.qty, item.price, item.category || 'work');
+            });
+
+            if (doc.totals && doc.totals.contingencyPercent > 0 && !overrideMode) {
+                const presetEl = document.getElementById('estimate-contingency-preset');
+                const pStr = String(doc.totals.contingencyPercent);
+                if (['0', '5', '10', '15'].includes(pStr)) {
+                    presetEl.value = pStr;
+                } else {
+                    presetEl.value = 'custom';
+                    document.getElementById('estimate-contingency-custom').value = pStr;
+                }
+                onContingencyPresetChange();
+            } else {
+                document.getElementById('estimate-contingency-preset').value = '0';
+                onContingencyPresetChange();
+            }
+
+            // Atkuriame Vykdytojo parašą (iš dokumento arba numatytąjį iš rekvizitų), Užsakovo parašą išvalome naujam pasirašymui
+            const s = getSeller();
+            const sellerSig = doc.sellerSignatureImg || s.defaultSignatureImg || null;
+            if (sellerSig) {
+                loadImageToPad('seller', sellerSig);
+            } else {
+                clearSignature('seller');
+            }
+            clearSignature('buyer');
+
+            const targetMode = overrideMode || doc.mode || 'INV';
+            setDocType(targetMode);
+
+            if (doc.mode === 'SAM' && (overrideMode === 'INV' || overrideMode === 'DA')) {
+                const refText = `Pagal darbų sąmatą ${doc.series}-${doc.number}${doc.estimateObject ? ' (' + doc.estimateObject + ')' : ''}.`;
+                document.getElementById('doc-notes').value = refText;
+            }
+
+            switchTab('new');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (overrideMode === 'INV') {
+                showToast('Sąmata perkelta į naują sąskaitą!');
+            } else if (overrideMode === 'DA') {
+                showToast('Sąmata perkelta į naują darbų aktą!');
+            } else {
+                showToast('Dokumentas nukopijuotas į formą!');
+            }
+        }
+
+        function renderHistoryList() {
+            const container = document.getElementById('history-list');
+            if (!container) return;
+
+            const allDocs = getHistory();
+            const query = (document.getElementById('history-search')?.value || '').trim().toLowerCase();
+
+            let paidSum = 0;
+            let unpaidSum = 0;
+            allDocs.forEach(d => {
+                const gross = d.totals?.gross || 0;
+                if (d.mode === 'INV') {
+                    if (d.status === 'paid') paidSum += gross;
+                    else unpaidSum += gross;
+                }
+            });
+
+            document.getElementById('history-total-count').textContent = `${allDocs.length} dok.`;
+            document.getElementById('history-sum-paid').textContent = `${paidSum.toFixed(2)} €`;
+            document.getElementById('history-sum-unpaid').textContent = `${unpaidSum.toFixed(2)} €`;
+
+            const filtered = allDocs.filter(d => {
+                if (activeHistoryFilter === 'UNPAID') {
+                    if (d.mode !== 'INV' || d.status === 'paid') return false;
+                } else if (activeHistoryFilter !== 'ALL' && d.mode !== activeHistoryFilter) {
+                    return false;
+                }
+
+                if (!query) return true;
+                const fullNum = `${d.series}-${d.number}`.toLowerCase();
+                return (d.buyer?.name || '').toLowerCase().includes(query) ||
+                       fullNum.includes(query) ||
+                       (d.date || '').includes(query) ||
+                       (d.estimateObject || '').toLowerCase().includes(query);
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white p-8 rounded-2xl border border-slate-200 text-center space-y-2">
+                        <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-xl">
+                            <i class="fa-solid fa-folder-open"></i>
+                        </div>
+                        <div class="font-bold text-sm text-slate-700">Dokumentų nerasta</div>
+                        <p class="text-xs text-slate-500">Sugeneravus sąskaitą, darbų aktą ar sąmatą, ji automatiškai išsisaugos čia.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const typeBadges = {
+                'SF': { label: 'Sąskaita faktūra', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                'PVM': { label: 'PVM sąskaita', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                'DA': { label: 'Darbų aktas', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+                'SAM': { label: 'Darbų sąmata', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' }
+            };
+
+            container.innerHTML = filtered.map(d => {
+                const badge = typeBadges[d.effectiveCode] || { label: d.series, cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+                const isPaid = d.status === 'paid';
+                const hasBothSigs = !!(d.sellerSignatureImg && d.buyerSignatureImg);
+                const statusHtml = d.mode === 'DA'
+                    ? `<span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700"><i class="fa-solid fa-check mr-1 text-emerald-600"></i>${hasBothSigs ? 'Pasirašyta abiejų šalių' : 'Aktas sudarytas'}</span>`
+                    : `<button type="button" onclick="toggleHistoryDocStatus('${d.id}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full border transition-colors ${isPaid ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'}">
+                        ${isPaid ? '<i class="fa-solid fa-check mr-1"></i>' + (d.mode === 'SAM' ? 'Patvirtinta' : 'Apmokėta') : '<i class="fa-regular fa-clock mr-1"></i>' + (d.mode === 'SAM' ? 'Nepatvirtinta' : 'Neapmokėta')}
+                       </button>`;
+
+                return `
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="space-y-1">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-md border ${badge.cls}">${badge.label}</span>
+                                    <span class="text-xs font-bold text-slate-900">${escapeHtml(d.series)}-${escapeHtml(d.number)}</span>
+                                    <span class="text-xs text-slate-400">• ${escapeHtml(d.date)}</span>
+                                </div>
+                                <div class="font-bold text-sm text-slate-900">${escapeHtml(d.buyer?.name || 'Klientas')}</div>
+                                ${d.estimateObject ? `<div class="text-xs text-indigo-700"><i class="fa-solid fa-helmet-safety mr-1"></i>${escapeHtml(d.estimateObject)}</div>` : ''}
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="text-base font-bold text-slate-900">${(d.totals?.gross || 0).toFixed(2)} €</div>
+                                <div class="mt-1">${statusHtml}</div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                            <button type="button" onclick="openHistoryDocPreview('${d.id}')" class="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-file-pdf"></i> PDF / Dalintis
+                            </button>
+                            ${d.mode === 'SAM' ? `
+                            <button type="button" onclick="loadHistoryDocToForm('${d.id}', 'INV')" class="py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5" title="Išrašyti sąskaitą pagal šią sąmatą">
+                                <i class="fa-solid fa-file-invoice"></i> Į sąskaitą
+                            </button>
+                            <button type="button" onclick="loadHistoryDocToForm('${d.id}', 'DA')" class="py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5" title="Sukurti darbų aktą pagal šią sąmatą">
+                                <i class="fa-solid fa-clipboard-check"></i> Į aktą
+                            </button>
+                            ` : ''}
+                            <button type="button" onclick="loadHistoryDocToForm('${d.id}')" class="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5" title="Dubliuoti dokumentą">
+                                <i class="fa-solid fa-copy"></i> Dubliuoti
+                            </button>
+                            <button type="button" onclick="deleteHistoryDoc('${d.id}')" class="py-2 px-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-xs font-bold" title="Ištrinti">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // DOKUMENTO TIPAS, NUMERACIJA IR SĄMATOS REŽIMAS
+        // ==========================================
+        function getCounters() {
+            return JSON.parse(localStorage.getItem(KEYS.COUNTERS)) || defaultCounters;
+        }
+
+        function getEffectiveSeriesCode() {
+            const seller = getSeller();
+            if (activeDocMode === 'INV') {
+                return seller.isVatPayer ? 'PVM' : 'SF';
+            }
+            return activeDocMode; // 'DA' arba 'SAM'
+        }
+
+        function setDocType(mode) {
+            activeDocMode = mode;
+            const seller = getSeller();
+            const effectiveCode = getEffectiveSeriesCode();
+            const isEstimate = (mode === 'SAM');
+            const isAct = (mode === 'DA');
+
+            const styles = {
+                INV: 'p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50/60 text-left transition-all flex items-center gap-3',
+                DA: 'p-3 rounded-xl border-2 border-amber-500 bg-amber-50/60 text-left transition-all flex items-center gap-3',
+                SAM: 'p-3 rounded-xl border-2 border-indigo-500 bg-indigo-50/60 text-left transition-all flex items-center gap-3'
+            };
+
+            ['INV', 'DA', 'SAM'].forEach(m => {
+                const btn = document.getElementById(`btn-type-${m}`);
+                btn.className = (m === mode)
+                    ? styles[m]
+                    : 'p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-left transition-all flex items-center gap-3';
+            });
+
+            const counters = getCounters();
+            document.getElementById('doc-series').value = effectiveCode;
+            document.getElementById('doc-number').value = String(counters[effectiveCode] || 1).padStart(4, '0');
+
+            const dueWrapper = document.getElementById('due-days-wrapper');
+            const dueSummaryRow = document.getElementById('due-date-summary-row');
+            const dueSelect = document.getElementById('doc-due-days');
+
+            if (isAct) {
+                dueWrapper.classList.add('hidden');
+                dueSummaryRow.classList.add('hidden');
+            } else if (isEstimate) {
+                dueWrapper.classList.remove('hidden');
+                dueSummaryRow.classList.remove('hidden');
+                document.getElementById('due-days-label').textContent = 'Sąmata galioja';
+                document.getElementById('due-date-prefix').textContent = 'Pasiūlymas galioja iki:';
+                dueSelect.innerHTML = `
+                    <option value="7">7 dienas</option>
+                    <option value="14" selected>14 dienų</option>
+                    <option value="30">30 dienų</option>
+                    <option value="60">60 dienų</option>
+                `;
+            } else {
+                dueWrapper.classList.remove('hidden');
+                dueSummaryRow.classList.remove('hidden');
+                document.getElementById('due-days-label').textContent = 'Apmokėti per';
+                document.getElementById('due-date-prefix').textContent = 'Apmokėti iki:';
+                dueSelect.innerHTML = `
+                    <option value="0">Tą pačią dieną</option>
+                    <option value="7" selected>+7 dienos</option>
+                    <option value="14">+14 dienų</option>
+                    <option value="30">+30 dienų</option>
+                `;
+            }
+            updateDueDate();
+
+            document.getElementById('estimate-extra-fields').classList.toggle('hidden', !isEstimate);
+            document.getElementById('standard-add-btn-box').classList.toggle('hidden', isEstimate);
+            document.getElementById('estimate-add-btns-box').classList.toggle('hidden', !isEstimate);
+            document.getElementById('estimate-contingency-box').classList.toggle('hidden', !isEstimate);
+            document.getElementById('summary-estimate-breakdown').classList.toggle('hidden', !isEstimate);
+            document.getElementById('estimate-convert-box').classList.toggle('hidden', !isEstimate);
+
+            document.querySelectorAll('.item-category-wrapper').forEach(el => {
+                el.classList.toggle('hidden', !isEstimate);
+            });
+
+            document.getElementById('items-section-title').textContent = isEstimate
+                ? '4. Sąmatos pozicijos (Darbai ir Medžiagos)'
+                : '4. Paslaugos / Atlikti darbai';
+
+            const applyVat = seller.isVatPayer && (mode === 'INV' || mode === 'SAM');
+            document.getElementById('summary-vat-row').style.display = applyVat ? 'flex' : 'none';
+            document.getElementById('vat-hint').textContent = applyVat
+                ? 'Kainos be PVM (+21% PVM)'
+                : 'Galutinės kainos (be PVM)';
+
+            document.getElementById('summary-grand-label').textContent = isEstimate
+                ? 'BENDRA SĄMATOS KAINA:'
+                : 'IŠ VISO MOKĖTI:';
+
+            // Parašų etikečių pritaikymas pagal dokumento tipą
+            if (isEstimate) {
+                document.getElementById('seller-signature-box-label').innerHTML = '<i class="fa-solid fa-pen-nib text-blue-600 mr-1"></i> Sąmatos sudarytojo (Vykdytojo) parašas';
+                document.getElementById('buyer-signature-box-label').innerHTML = '<i class="fa-solid fa-signature text-indigo-600 mr-1"></i> Užsakovo parašas (patvirtinimui)';
+            } else if (isAct) {
+                document.getElementById('seller-signature-box-label').innerHTML = '<i class="fa-solid fa-pen-nib text-blue-600 mr-1"></i> Darbus perdavė (Vykdytojo parašas)';
+                document.getElementById('buyer-signature-box-label').innerHTML = '<i class="fa-solid fa-signature text-amber-600 mr-1"></i> Darbus priėmė (Užsakovo parašas)';
+            } else {
+                document.getElementById('seller-signature-box-label').innerHTML = '<i class="fa-solid fa-pen-nib text-blue-600 mr-1"></i> Sąskaitą išrašė (Pardavėjo parašas)';
+                document.getElementById('buyer-signature-box-label').innerHTML = '<i class="fa-solid fa-signature text-emerald-600 mr-1"></i> Sąskaitą priėmė (Pirkėjo parašas)';
+            }
+
+            recalculateTotals();
+        }
+
+        function updateDueDate() {
+            const dateVal = document.getElementById('doc-date').value;
+            const days = parseInt(document.getElementById('doc-due-days').value, 10) || 0;
+            if (!dateVal) return;
+
+            const d = new Date(dateVal);
+            d.setDate(d.getDate() + days);
+            document.getElementById('doc-due-date-text').textContent = d.toISOString().split('T')[0];
+        }
+
+        function onContingencyPresetChange() {
+            const preset = document.getElementById('estimate-contingency-preset').value;
+            const customInput = document.getElementById('estimate-contingency-custom');
+            if (preset === 'custom') {
+                customInput.classList.remove('hidden');
+                customInput.focus();
+            } else {
+                customInput.classList.add('hidden');
+                customInput.value = preset;
+            }
+            recalculateTotals();
+        }
+
+        function getContingencyPercent() {
+            if (activeDocMode !== 'SAM') return 0;
+            const preset = document.getElementById('estimate-contingency-preset').value;
+            if (preset === 'custom') {
+                return Math.max(0, parseFloat(document.getElementById('estimate-contingency-custom').value) || 0);
+            }
+            return parseFloat(preset) || 0;
+        }
+
+        function addLineItem(name = '', unit = 'vnt.', qty = 1, price = '', category = 'work') {
+            const list = document.getElementById('items-list');
+            const id = 'row_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+            const isEstimate = (activeDocMode === 'SAM');
+
+            const card = document.createElement('div');
+            card.id = id;
+            card.className = 'item-row p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2';
+            card.innerHTML = `
+                <div class="flex flex-wrap sm:flex-nowrap gap-2 items-center">
+                    <div class="item-category-wrapper ${isEstimate ? '' : 'hidden'} w-full sm:w-auto">
+                        <select onchange="updateItemCategoryStyle(this); recalculateTotals();" class="item-category w-full sm:w-32 px-2.5 py-2 rounded-lg text-xs font-bold border focus:outline-none ${category === 'material' ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-indigo-50 border-indigo-300 text-indigo-800'}">
+                            <option value="work" ${category === 'work' ? 'selected' : ''}>🔨 Darbas</option>
+                            <option value="material" ${category === 'material' ? 'selected' : ''}>📦 Medžiaga</option>
+                        </select>
+                    </div>
+                    <input type="text" class="item-name flex-1 min-w-[180px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-emerald-500" placeholder="${category === 'material' ? 'Medžiagos arba prekės pavadinimas' : 'Darbo arba paslaugos pavadinimas'}" value="${escapeHtml(name)}">
+                    <button type="button" onclick="removeLineItem('${id}')" class="px-2.5 py-2 text-rose-500 hover:bg-rose-100 rounded-lg transition-colors" title="Pašalinti eilutę">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-[10px] text-slate-500 mb-0.5">Mato vnt.</label>
+                        <select class="item-unit w-full px-2 py-2 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-emerald-500">
+                            <option value="vnt." ${unit === 'vnt.' ? 'selected' : ''}>vnt.</option>
+                            <option value="val." ${unit === 'val.' ? 'selected' : ''}>val.</option>
+                            <option value="m²" ${unit === 'm²' ? 'selected' : ''}>m²</option>
+                            <option value="m³" ${unit === 'm³' ? 'selected' : ''}>m³</option>
+                            <option value="m" ${unit === 'm' ? 'selected' : ''}>m</option>
+                            <option value="kompl." ${unit === 'kompl.' ? 'selected' : ''}>kompl.</option>
+                            <option value="kg" ${unit === 'kg' ? 'selected' : ''}>kg</option>
+                            <option value="l" ${unit === 'l' ? 'selected' : ''}>l</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 mb-0.5">Kiekis</label>
+                        <input type="number" step="0.01" min="0" oninput="recalculateTotals()" class="item-qty w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:outline-none focus:border-emerald-500" value="${qty}">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 mb-0.5">Kaina (€)</label>
+                        <input type="number" step="0.01" min="0" oninput="recalculateTotals()" placeholder="0.00" class="item-price w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:outline-none focus:border-emerald-500" value="${price}">
+                    </div>
+                </div>
+            `;
+            list.appendChild(card);
+            recalculateTotals();
+        }
+
+        function updateItemCategoryStyle(selectEl) {
+            if (selectEl.value === 'material') {
+                selectEl.className = 'item-category w-full sm:w-32 px-2.5 py-2 rounded-lg text-xs font-bold border focus:outline-none bg-amber-50 border-amber-300 text-amber-800';
+            } else {
+                selectEl.className = 'item-category w-full sm:w-32 px-2.5 py-2 rounded-lg text-xs font-bold border focus:outline-none bg-indigo-50 border-indigo-300 text-indigo-800';
+            }
+        }
+
+        function removeLineItem(id) {
+            if (document.querySelectorAll('.item-row').length <= 1) {
+                showToast('Dokumente turi likti bent viena eilutė');
+                return;
+            }
+            document.getElementById(id).remove();
+            recalculateTotals();
+        }
+
+        function recalculateTotals() {
+            let worksTotal = 0;
+            let materialsTotal = 0;
+
+            document.querySelectorAll('.item-row').forEach(row => {
+                const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
+                const price = parseFloat(row.querySelector('.item-price').value) || 0;
+                const cat = row.querySelector('.item-category')?.value || 'work';
+                const rowSum = qty * price;
+
+                if (cat === 'material') {
+                    materialsTotal += rowSum;
+                } else {
+                    worksTotal += rowSum;
+                }
+            });
+
+            const baseSum = worksTotal + materialsTotal;
+            const contingencyPercent = getContingencyPercent();
+            const contingencyAmount = (activeDocMode === 'SAM') ? (baseSum * (contingencyPercent / 100)) : 0;
+            const net = baseSum + contingencyAmount;
+
+            const seller = getSeller();
+            const applyVat = seller.isVatPayer && (activeDocMode === 'INV' || activeDocMode === 'SAM');
+            const vat = applyVat ? net * 0.21 : 0;
+            const gross = net + vat;
+
+            document.getElementById('summary-works').textContent = worksTotal.toFixed(2) + ' €';
+            document.getElementById('summary-materials').textContent = materialsTotal.toFixed(2) + ' €';
+
+            const contRow = document.getElementById('summary-contingency-row');
+            if (activeDocMode === 'SAM' && contingencyPercent > 0) {
+                contRow.style.display = 'flex';
+                document.getElementById('summary-contingency-label').textContent = `Nenumatytos išlaidos (${contingencyPercent}%):`;
+                document.getElementById('summary-contingency').textContent = contingencyAmount.toFixed(2) + ' €';
+            } else {
+                contRow.style.display = 'none';
+            }
+
+            document.getElementById('summary-net').textContent = net.toFixed(2) + ' €';
+            document.getElementById('summary-vat').textContent = vat.toFixed(2) + ' €';
+            document.getElementById('summary-gross').textContent = gross.toFixed(2) + ' €';
+            document.getElementById('summary-words').textContent = 'Suma žodžiais: ' + numberToLithuanianWords(gross);
+
+            return {
+                worksTotal,
+                materialsTotal,
+                baseSum,
+                contingencyPercent,
+                contingencyAmount,
+                net,
+                vat,
+                gross
+            };
+        }
+
+        // ==========================================
+        // SĄMATOS PERKĖLIMAS Į SĄSKAITĄ ARBA DARBŲ AKTĄ
+        // ==========================================
+        function convertEstimateTo(targetMode) {
+            const contingencyPercent = getContingencyPercent();
+            const totals = recalculateTotals();
+
+            if (contingencyPercent > 0 && totals.contingencyAmount > 0) {
+                addLineItem(
+                    `Papildomos / nenumatytos išlaidos (${contingencyPercent}% pagal sąmatą)`,
+                    'kompl.',
+                    1,
+                    Number(totals.contingencyAmount.toFixed(2)),
+                    'work'
+                );
+                document.getElementById('estimate-contingency-preset').value = '0';
+                document.getElementById('estimate-contingency-custom').value = '0';
+            }
+
+            const estSeries = document.getElementById('doc-series').value.trim();
+            const estNum = document.getElementById('doc-number').value.trim();
+            const estObj = document.getElementById('estimate-object').value.trim();
+
+            const notesEl = document.getElementById('doc-notes');
+            const refText = `Pagal darbų sąmatą ${estSeries}-${estNum}${estObj ? ' (' + estObj + ')' : ''}.`;
+            if (!notesEl.value.includes(refText)) {
+                notesEl.value = notesEl.value.trim() ? `${refText} ${notesEl.value.trim()}` : refText;
+            }
+
+            setDocType(targetMode);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            const targetName = targetMode === 'INV' ? 'Sąskaitą faktūrą' : 'Darbų perdavimo–priėmimo aktą';
+            showToast(`Sąmatos duomenys perkelti į ${targetName}!`);
+        }
+
+        // ==========================================
+        // SUMA ŽODŽIAIS LIETUVIŠKAI
+        // ==========================================
+        function numberToLithuanianWords(amount) {
+            const euros = Math.floor(amount);
+            const cents = Math.round((amount - euros) * 100);
+            const centsStr = String(cents).padStart(2, '0');
+
+            if (euros === 0) return `Nulis eurų ${centsStr} ct`;
+
+            const ones = ['', 'vienas', 'du', 'trys', 'keturi', 'penki', 'šeši', 'septyni', 'aštuoni', 'devyni'];
+            const teens = ['dešimt', 'vienuolika', 'dvylika', 'trylika', 'keturiolika', 'penkiolika', 'šešiolika', 'septyniolika', 'aštuoniolika', 'devyniolika'];
+            const tens = ['', 'dešimt', 'dvidešimt', 'trisdešimt', 'keturiasdešimt', 'penkiasdešimt', 'šešiasdešimt', 'septyniasdešimt', 'aštuoniasdešimt', 'devyniasdešimt'];
+            const hundreds = ['', 'vienas šimtas', 'du šimtai', 'trys šimtai', 'keturi šimtai', 'penki šimtai', 'šeši šimtai', 'septyni šimtai', 'aštuoni šimtai', 'devyni šimtai'];
+
+            function parseThreeDigits(n) {
+                const parts = [];
+                const h = Math.floor(n / 100);
+                const rem = n % 100;
+                if (h > 0) parts.push(hundreds[h]);
+                if (rem >= 10 && rem <= 19) {
+                    parts.push(teens[rem - 10]);
+                } else {
+                    const t = Math.floor(rem / 10);
+                    const o = rem % 10;
+                    if (t > 0) parts.push(tens[t]);
+                    if (o > 0) parts.push(ones[o]);
+                }
+                return parts.join(' ');
+            }
+
+            const words = [];
+            const thousands = Math.floor(euros / 1000);
+            const remainder = euros % 1000;
+
+            if (thousands > 0) {
+                if (thousands === 1) {
+                    words.push('vienas tūkstantis');
+                } else {
+                    words.push(parseThreeDigits(thousands));
+                    const d1 = thousands % 10;
+                    const d2 = thousands % 100;
+                    if (d2 >= 11 && d2 <= 19) words.push('tūkstančių');
+                    else if (d1 === 1) words.push('tūkstantis');
+                    else if (d1 >= 2 && d1 <= 9) words.push('tūkstančiai');
+                    else words.push('tūkstančių');
+                }
+            }
+
+            if (remainder > 0) {
+                words.push(parseThreeDigits(remainder));
+            }
+
+            let currency = 'eurų';
+            const last1 = euros % 10;
+            const last2 = euros % 100;
+            if (last2 >= 11 && last2 <= 19) currency = 'eurų';
+            else if (last1 === 1) currency = 'euras';
+            else if (last1 >= 2 && last1 <= 9) currency = 'eurai';
+
+            const full = `${words.join(' ')} ${currency} ${centsStr} ct`;
+            return full.charAt(0).toUpperCase() + full.slice(1);
+        }
+
+        // ==========================================
+        // A4 DOKUMENTO GENERAVIMAS IR PDF EKSPORTAS
+        // ==========================================
+        function generateDocument() {
+            const buyerName = document.getElementById('buyer-name').value.trim();
+            if (!buyerName) {
+                showToast('Įveskite kliento / užsakovo pavadinimą!');
+                document.getElementById('buyer-name').focus();
+                return;
+            }
+
+            const items = [];
+            document.querySelectorAll('.item-row').forEach(row => {
+                const name = row.querySelector('.item-name').value.trim();
+                const unit = row.querySelector('.item-unit').value;
+                const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
+                const price = parseFloat(row.querySelector('.item-price').value) || 0;
+                const category = row.querySelector('.item-category')?.value || 'work';
+                if (name || price > 0) {
+                    items.push({
+                        name: name || (category === 'material' ? 'Medžiaga / prekė' : 'Paslauga / darbas'),
+                        unit,
+                        qty,
+                        price,
+                        category,
+                        total: qty * price
+                    });
+                }
+            });
+
+            if (items.length === 0) {
+                showToast('Pridėkite bent vieną eilutę!');
+                return;
+            }
+
+            const totals = recalculateTotals();
+            const seller = getSeller();
+            const effectiveCode = getEffectiveSeriesCode();
+            const series = document.getElementById('doc-series').value.trim().toUpperCase() || effectiveCode;
+            const number = document.getElementById('doc-number').value.trim() || '0001';
+            const date = document.getElementById('doc-date').value;
+            const dueDate = document.getElementById('doc-due-date-text').textContent;
+            const notes = document.getElementById('doc-notes').value.trim();
+
+            // Abiejų šalių parašai (Vykdytojo ir Užsakovo)
+            const sellerSignatureImg = getSignatureDataUrl('seller');
+            const buyerSignatureImg = getSignatureDataUrl('buyer');
+
+            lastGeneratedDoc = {
+                mode: activeDocMode,
+                effectiveCode,
+                series,
+                number,
+                date,
+                dueDate,
+                estimateObject: document.getElementById('estimate-object').value.trim(),
+                estimateDuration: document.getElementById('estimate-duration').value.trim(),
+                seller,
+                buyer: {
+                    name: buyerName,
+                    code: document.getElementById('buyer-code').value.trim(),
+                    vat: document.getElementById('buyer-vat').value.trim(),
+                    address: document.getElementById('buyer-address').value.trim(),
+                    email: document.getElementById('buyer-email').value.trim(),
+                    phone: document.getElementById('buyer-phone').value.trim()
+                },
+                items,
+                totals,
+                totalWords: numberToLithuanianWords(totals.gross),
+                notes,
+                sellerSignatureImg,
+                buyerSignatureImg
+            };
+
+            // Išsaugome į dokumentų istoriją
+            saveToHistory(lastGeneratedDoc);
+
+            // Padidiname dokumento numerio skaitliuką kitam kartui
+            const counters = getCounters();
+            const currentNumInt = parseInt(number, 10);
+            if (!isNaN(currentNumInt)) {
+                counters[effectiveCode] = currentNumInt + 1;
+                localStorage.setItem(KEYS.COUNTERS, JSON.stringify(counters));
+                document.getElementById('doc-number').value = String(counters[effectiveCode]).padStart(4, '0');
+            }
+
+            renderA4Preview(lastGeneratedDoc);
+            document.getElementById('preview-modal').classList.remove('hidden');
+        }
+
+        function renderA4Preview(doc) {
+            const titles = {
+                'SF': 'SĄSKAITA FAKTŪRA',
+                'PVM': 'PVM SĄSKAITA FAKTŪRA',
+                'DA': 'ATLIKTŲ DARBŲ PERDAVIMO–PRIĖMIMO AKTAS',
+                'SAM': 'DARBŲ IR MEDŽIAGŲ SĄMATA'
+            };
+
+            const isAct = (doc.mode === 'DA');
+            const isEstimate = (doc.mode === 'SAM');
+            const isVat = doc.seller.isVatPayer && (doc.mode === 'INV' || doc.mode === 'SAM');
+
+            const sellerRole = isEstimate ? 'SĄMATOS SUDARYTOJAS (VYKDYTOJAS)' : (isAct ? 'VYKDYTOJAS' : 'PARDAVĖJAS');
+            const buyerRole = (isEstimate || isAct) ? 'UŽSAKOVAS' : 'PIRKĖJAS';
+
+            const renderTableRows = (list) => list.map((item, idx) => `
+                <tr style="border-bottom: 1px solid #e2e8f0;">
+                    <td style="padding: 7px 6px; text-align: center; color: #64748b;">${idx + 1}</td>
+                    <td style="padding: 7px 6px; font-weight: 500; color: #0f172a;">${escapeHtml(item.name)}</td>
+                    <td style="padding: 7px 6px; text-align: center; color: #475569;">${escapeHtml(item.unit)}</td>
+                    <td style="padding: 7px 6px; text-align: right; color: #0f172a;">${item.qty}</td>
+                    <td style="padding: 7px 6px; text-align: right; color: #0f172a;">${item.price.toFixed(2)} €</td>
+                    <td style="padding: 7px 6px; text-align: right; font-weight: 700; color: #0f172a;">${item.total.toFixed(2)} €</td>
+                </tr>
+            `).join('');
+
+            let tableBodyHtml = '';
+            if (isEstimate) {
+                const works = doc.items.filter(i => i.category !== 'material');
+                const materials = doc.items.filter(i => i.category === 'material');
+
+                if (works.length > 0) {
+                    tableBodyHtml += `
+                        <tr style="background-color: #eef2ff; border-bottom: 1px solid #c7d2fe;">
+                            <td colspan="6" style="padding: 6px 8px; font-weight: 700; color: #1e1b4b; font-size: 11px;">I. DARBAI IR PASLAUGOS</td>
+                        </tr>
+                        ${renderTableRows(works)}
+                        <tr style="background-color: #f8fafc; border-bottom: 1px solid #cbd5e1;">
+                            <td colspan="5" style="padding: 6px 8px; text-align: right; font-weight: 700; color: #334155; font-size: 11px;">Darbų suma iš viso:</td>
+                            <td style="padding: 6px 8px; text-align: right; font-weight: 700; color: #0f172a;">${doc.totals.worksTotal.toFixed(2)} €</td>
+                        </tr>
+                    `;
+                }
+
+                if (materials.length > 0) {
+                    tableBodyHtml += `
+                        <tr style="background-color: #fffbeb; border-bottom: 1px solid #fde68a;">
+                            <td colspan="6" style="padding: 6px 8px; font-weight: 700; color: #78350f; font-size: 11px;">II. MEDŽIAGOS IR PREKĖS</td>
+                        </tr>
+                        ${renderTableRows(materials)}
+                        <tr style="background-color: #f8fafc; border-bottom: 1px solid #cbd5e1;">
+                            <td colspan="5" style="padding: 6px 8px; text-align: right; font-weight: 700; color: #334155; font-size: 11px;">Medžiagų suma iš viso:</td>
+                            <td style="padding: 6px 8px; text-align: right; font-weight: 700; color: #0f172a;">${doc.totals.materialsTotal.toFixed(2)} €</td>
+                        </tr>
+                    `;
+                }
+            } else {
+                tableBodyHtml = renderTableRows(doc.items);
+            }
+
+            const dateLineHtml = isEstimate
+                ? `Sudarymo data: <strong style="color: #0f172a;">${escapeHtml(doc.date)}</strong> &nbsp;|&nbsp; Sąmata galioja iki: <strong style="color: #0f172a;">${escapeHtml(doc.dueDate)}</strong>`
+                : (isAct
+                    ? `Data: <strong style="color: #0f172a;">${escapeHtml(doc.date)}</strong>`
+                    : `Data: <strong style="color: #0f172a;">${escapeHtml(doc.date)}</strong> &nbsp;|&nbsp; Apmokėti iki: <strong style="color: #0f172a;">${escapeHtml(doc.dueDate)}</strong>`
+                );
+
+            const sellerSigImg = doc.sellerSignatureImg || null;
+            const buyerSigImg = doc.buyerSignatureImg || doc.signatureImg || null;
+
+            const container = document.getElementById('a4-document-container');
+            container.innerHTML = `
+                <div style="display: flex; flex-direction: column; justify-content: space-between; min-height: 100%;">
+                    <div>
+                        <!-- Antraštė -->
+                        <div style="text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 18px;">
+                            <div style="font-size: 18px; font-weight: 700; letter-spacing: 0.5px; color: #0f172a;">
+                                ${titles[doc.effectiveCode]}
+                            </div>
+                            <div style="font-size: 13px; font-weight: 700; color: #334155; margin-top: 3px;">
+                                Serija ${escapeHtml(doc.series)} Nr. ${escapeHtml(doc.number)}
+                            </div>
+                            <div style="font-size: 11.5px; color: #475569; margin-top: 4px;">
+                                ${dateLineHtml}
+                            </div>
+                        </div>
+
+                        <!-- Pardavėjo ir Pirkėjo rekvizitai -->
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px;">
+                            <div>
+                                <div style="font-size: 9.5px; font-weight: 700; color: #64748b; letter-spacing: 0.6px; margin-bottom: 4px;">${sellerRole}</div>
+                                <div style="font-size: 12.5px; font-weight: 700; color: #0f172a; margin-bottom: 3px;">${escapeHtml(doc.seller.name)}</div>
+                                ${doc.seller.code ? `<div style="font-size: 11px; color: #334155;">Kodas / IV paž. Nr.: ${escapeHtml(doc.seller.code)}</div>` : ''}
+                                ${doc.seller.vat ? `<div style="font-size: 11px; color: #334155;">PVM mokėtojo kodas: ${escapeHtml(doc.seller.vat)}</div>` : ''}
+                                ${doc.seller.address ? `<div style="font-size: 11px; color: #334155;">Adresas: ${escapeHtml(doc.seller.address)}</div>` : ''}
+                                ${(doc.seller.phone || doc.seller.email) ? `<div style="font-size: 11px; color: #334155;">Kontaktai: ${escapeHtml([doc.seller.phone, doc.seller.email].filter(Boolean).join(', '))}</div>` : ''}
+                                ${!isEstimate && doc.seller.bank ? `<div style="font-size: 11px; color: #334155; margin-top: 3px;">Bankas: ${escapeHtml(doc.seller.bank)}</div>` : ''}
+                                ${!isEstimate && doc.seller.iban ? `<div style="font-size: 11px; font-weight: 700; color: #0f172a;">A.s.: ${escapeHtml(doc.seller.iban)}</div>` : ''}
+                            </div>
+
+                            <div style="border-left: 1px solid #cbd5e1; padding-left: 14px;">
+                                <div style="font-size: 9.5px; font-weight: 700; color: #64748b; letter-spacing: 0.6px; margin-bottom: 4px;">${buyerRole}</div>
+                                <div style="font-size: 12.5px; font-weight: 700; color: #0f172a; margin-bottom: 3px;">${escapeHtml(doc.buyer.name)}</div>
+                                ${doc.buyer.code ? `<div style="font-size: 11px; color: #334155;">Kodas: ${escapeHtml(doc.buyer.code)}</div>` : ''}
+                                ${doc.buyer.vat ? `<div style="font-size: 11px; color: #334155;">PVM mokėtojo kodas: ${escapeHtml(doc.buyer.vat)}</div>` : ''}
+                                ${doc.buyer.address ? `<div style="font-size: 11px; color: #334155;">Adresas: ${escapeHtml(doc.buyer.address)}</div>` : ''}
+                            </div>
+                        </div>
+
+                        ${isEstimate && (doc.estimateObject || doc.estimateDuration) ? `
+                        <div style="background-color: #eef2ff; border: 1px solid #c7d2fe; border-radius: 6px; padding: 8px 12px; margin-bottom: 14px; font-size: 11.5px; color: #1e1b4b;">
+                            ${doc.estimateObject ? `<div><strong>Objektas:</strong> ${escapeHtml(doc.estimateObject)}</div>` : ''}
+                            ${doc.estimateDuration ? `<div style="margin-top: 2px;"><strong>Planuojamas darbų atlikimo terminas:</strong> ${escapeHtml(doc.estimateDuration)}</div>` : ''}
+                        </div>
+                        ` : ''}
+
+                        ${isAct ? `
+                        <div style="font-size: 11.5px; color: #1e293b; margin-bottom: 12px;">
+                            Šiuo aktu Vykdytojas perduoda, o Užsakovas priima žemiau išvardintus kokybiškai ir laiku atliktus darbus / suteiktas paslaugas:
+                        </div>
+                        ` : ''}
+
+                        <!-- Paslaugų / Sąmatos lentelė -->
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11.5px;">
+                            <thead>
+                                <tr style="background-color: #0f172a; color: #ffffff;">
+                                    <th style="padding: 8px 6px; text-align: center; width: 32px;">Nr.</th>
+                                    <th style="padding: 8px 6px; text-align: left;">Pavadinimas</th>
+                                    <th style="padding: 8px 6px; text-align: center; width: 58px;">Mato vnt.</th>
+                                    <th style="padding: 8px 6px; text-align: right; width: 58px;">Kiekis</th>
+                                    <th style="padding: 8px 6px; text-align: right; width: 76px;">Kaina</th>
+                                    <th style="padding: 8px 6px; text-align: right; width: 84px;">Suma</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${tableBodyHtml}
+                            </tbody>
+                        </table>
+
+                        <!-- Sumų suvestinė -->
+                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-bottom: 14px;">
+                            ${isEstimate ? `
+                            <div style="font-size: 11.5px; color: #334155;">
+                                Darbų suma: <strong style="color: #0f172a; margin-left: 8px;">${doc.totals.worksTotal.toFixed(2)} €</strong>
+                            </div>
+                            <div style="font-size: 11.5px; color: #334155;">
+                                Medžiagų suma: <strong style="color: #0f172a; margin-left: 8px;">${doc.totals.materialsTotal.toFixed(2)} €</strong>
+                            </div>
+                            ${doc.totals.contingencyPercent > 0 ? `
+                            <div style="font-size: 11.5px; color: #334155;">
+                                Nenumatytos išlaidos (${doc.totals.contingencyPercent}%): <strong style="color: #0f172a; margin-left: 8px;">${doc.totals.contingencyAmount.toFixed(2)} €</strong>
+                            </div>
+                            ` : ''}
+                            ` : ''}
+
+                            <div style="font-size: 11.5px; color: #334155;">
+                                Suma be PVM: <strong style="color: #0f172a; margin-left: 8px;">${doc.totals.net.toFixed(2)} €</strong>
+                            </div>
+                            ${isVat ? `
+                            <div style="font-size: 11.5px; color: #334155;">
+                                PVM (21%): <strong style="color: #0f172a; margin-left: 8px;">${doc.totals.vat.toFixed(2)} €</strong>
+                            </div>
+                            ` : ''}
+                            <div style="font-size: 13.5px; font-weight: 700; color: #0f172a; background-color: #f1f5f9; border: 1px solid #94a3b8; padding: 6px 12px; border-radius: 4px; margin-top: 4px;">
+                                ${isEstimate ? 'BENDRA SĄMATOS KAINA:' : 'IŠ VISO MOKĖTI:'} <span style="margin-left: 8px;">${doc.totals.gross.toFixed(2)} €</span>
+                            </div>
+                        </div>
+
+                        <!-- Suma žodžiais ir pastabos -->
+                        <div style="border-top: 1px solid #cbd5e1; padding-top: 10px; font-size: 11.5px; color: #1e293b;">
+                            <div style="margin-bottom: 5px;">
+                                <span style="color: #64748b;">Suma žodžiais:</span> <strong>${escapeHtml(doc.totalWords)}</strong>
+                            </div>
+                            ${doc.notes ? `
+                            <div>
+                                <span style="color: #64748b;">Pastabos:</span> <span>${escapeHtml(doc.notes)}</span>
+                            </div>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <!-- ABIEJŲ ŠALIŲ PARAŠŲ BLOKAS -->
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 36px; padding-top: 14px;">
+                        <!-- Vykdytojo / Pardavėjo parašas -->
+                        <div>
+                            <div style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+                                ${isEstimate ? 'Sąmatą sudarė (Vykdytojas):' : (isAct ? 'Darbus perdavė (Vykdytojas):' : 'Sąskaitą išrašė:')}
+                            </div>
+                            <div style="height: 48px; display: flex; align-items: flex-end; border-bottom: 1px solid #334155; padding-bottom: 3px;">
+                                ${sellerSigImg
+                                    ? `<img src="${sellerSigImg}" alt="Vykdytojo parašas" style="max-height: 44px; max-width: 100%; object-fit: contain;">`
+                                    : ''
+                                }
+                            </div>
+                            <div style="font-size: 11px; font-weight: 500; color: #0f172a; margin-top: 4px;">
+                                ${escapeHtml(doc.seller.name)}
+                            </div>
+                            <div style="font-size: 9.5px; color: #64748b; margin-top: 1px;">(vardas, pavardė, parašas)</div>
+                        </div>
+
+                        <!-- Užsakovo / Pirkėjo parašas -->
+                        <div>
+                            <div style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+                                ${isEstimate ? 'Sąmatą patvirtino (Užsakovas):' : (isAct ? 'Darbus priėmė (Užsakovas):' : 'Sąskaitą priėmė:')}
+                            </div>
+                            <div style="height: 48px; display: flex; align-items: flex-end; border-bottom: 1px solid #334155; padding-bottom: 3px;">
+                                ${buyerSigImg
+                                    ? `<img src="${buyerSigImg}" alt="Užsakovo parašas" style="max-height: 44px; max-width: 100%; object-fit: contain;">`
+                                    : ''
+                                }
+                            </div>
+                            <div style="font-size: 11px; font-weight: 500; color: #0f172a; margin-top: 4px;">
+                                ${escapeHtml(doc.buyer.name)}
+                            </div>
+                            <div style="font-size: 9.5px; color: #64748b; margin-top: 1px;">(vardas, pavardė, parašas)</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function closePreview() {
+            document.getElementById('preview-modal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // PDF GENERAVIMAS SU LIETUVIŠKAIS ŠRIFTAIS
+        // ==========================================
+        function getPdfOptions(filename) {
+            return {
+                margin: [8, 8, 8, 8],
+                filename: filename,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: {
+                    scale: 2,
+                    useCORS: true,
+                    letterRendering: true,
+                    backgroundColor: '#ffffff'
+                },
+                jsPDF: {
+                    unit: 'mm',
+                    format: 'a4',
+                    orientation: 'portrait'
+                }
+            };
+        }
+
+        function buildPdfFileName() {
+            if (!lastGeneratedDoc) return 'Dokumentas.pdf';
+            const cleanClient = lastGeneratedDoc.buyer.name
+                .replace(/[^a-zA-Z0-9ąčęėįšųūžĄČĘĖĮŠŲŪŽ\s-]/g, '')
+                .trim()
+                .replace(/\s+/g, '_');
+            return `${lastGeneratedDoc.series}-${lastGeneratedDoc.number}_${cleanClient || 'Klientas'}.pdf`;
+        }
+
+        // 1. Tiesioginis PDF atsisiuntimas
+        async function downloadPdfFile() {
+            const btn = document.getElementById('btn-download-pdf');
+            const origHtml = btn.innerHTML;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Generuojama...`;
+            btn.disabled = true;
+
+            try {
+                if (document.fonts && document.fonts.ready) {
+                    await document.fonts.ready;
+                }
+                const element = document.getElementById('a4-document-container');
+                const filename = buildPdfFileName();
+                await html2pdf().set(getPdfOptions(filename)).from(element).save();
+                showToast('PDF failas sėkmingai atsisiųstas!');
+            } catch (err) {
+                showToast('Klaida generuojant PDF. Naudokite spausdinimo mygtuką.');
+            } finally {
+                btn.innerHTML = origHtml;
+                btn.disabled = false;
+            }
+        }
+
+        // 2. Dalijimasis PDF failu per telefono programėles (Messenger, Viber, WhatsApp, Gmail)
+        async function sharePdfFile() {
+            if (!lastGeneratedDoc) return;
+            const btn = document.getElementById('btn-share-pdf');
+            const origHtml = btn.innerHTML;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Ruošiama...`;
+            btn.disabled = true;
+
+            try {
+                if (document.fonts && document.fonts.ready) {
+                    await document.fonts.ready;
+                }
+                const element = document.getElementById('a4-document-container');
+                const filename = buildPdfFileName();
+                const pdfBlob = await html2pdf().set(getPdfOptions(filename)).from(element).outputPdf('blob');
+                const pdfFile = new File([pdfBlob], filename, { type: 'application/pdf' });
+
+                const docLabels = {
+                    'SF': 'Sąskaita faktūra',
+                    'PVM': 'PVM sąskaita faktūra',
+                    'DA': 'Atliktų darbų aktas',
+                    'SAM': 'Darbų ir medžiagų sąmata'
+                };
+                const docLabel = docLabels[lastGeneratedDoc.effectiveCode] || 'Dokumentas';
+                const shareTitle = `${docLabel} ${lastGeneratedDoc.series}-${lastGeneratedDoc.number}`;
+                const shareText = `${shareTitle} (${lastGeneratedDoc.totals.gross.toFixed(2)} €)`;
+
+                if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+                    await navigator.share({
+                        title: shareTitle,
+                        text: shareText,
+                        files: [pdfFile]
+                    });
+                } else if (navigator.share) {
+                    await navigator.share({
+                        title: shareTitle,
+                        text: shareText
+                    });
+                } else {
+                    await html2pdf().set(getPdfOptions(filename)).from(element).save();
+                    showToast('PDF atsisiųstas (naršyklė nepalaiko tiesioginio dalijimosi)');
+                }
+            } catch (err) {
+                // Vartotojas atšaukė dalijimąsi
+            } finally {
+                btn.innerHTML = origHtml;
+                btn.disabled = false;
+            }
+        }
+
+        // Saugus teksto ekranavimas
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
